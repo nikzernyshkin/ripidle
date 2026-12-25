@@ -1,3 +1,77 @@
+mod commands;
+mod config;
+mod wayland;
+
+use crate::{config::load, wayland::AppData};
+use config::check;
+use wayland_client::{Connection, protocol::wl_seat};
+use wayland_protocols::ext::idle_notify::v1::client::ext_idle_notifier_v1::ExtIdleNotifierV1;
+
 fn main() {
-    println!("Hello, world!");
+    let config_path = match check() {
+        Ok(path) => path,
+        Err(e) => {
+            eprintln!("{e}");
+            return;
+        }
+    };
+    let config = match load(&config_path) {
+        Ok(config) => config,
+        Err(e) => {
+            eprintln!("{e}");
+            return;
+        }
+    };
+    let conn = Connection::connect_to_env().expect("e: could not connect to wayland");
+    let mut event_queue = conn.new_event_queue();
+    let qh = event_queue.handle();
+    let display = conn.display();
+    let registry = display.get_registry(&qh, ());
+    let mut app_data = AppData {
+        seat_name: None,
+        idle_notifier_name: None,
+        seat_version: None,
+        idle_notifier_version: None,
+    };
+    event_queue
+        .roundtrip(&mut app_data)
+        .expect("Ошибка синхронизации");
+    let (seat_name, seat_version) = match (app_data.seat_name, app_data.seat_version) {
+        (Some(name), Some(version)) => (name, version),
+        _ => {
+            eprintln!("e: seat not found");
+            return;
+        }
+    };
+    let (idle_notifier_name, idle_notifier_version) =
+        match (app_data.idle_notifier_name, app_data.idle_notifier_version) {
+            (Some(name), Some(version)) => (name, version),
+            _ => {
+                eprintln!("e: notifier not found");
+                return;
+            }
+        };
+    let seat = registry.bind::<wl_seat::WlSeat, (), AppData>(seat_name, seat_version, &qh, ());
+    let idle_notifier = registry.bind::<ExtIdleNotifierV1, (), AppData>(
+        idle_notifier_name,
+        idle_notifier_version,
+        &qh,
+        (),
+    );
+    for rule in &config.rule {
+        let timeout = match rule.timeout.saturating_mul(1000).try_into() {
+            Ok(timeout) => timeout,
+            Err(e) => {
+                eprintln!("{e}");
+                return;
+            }
+        };
+        idle_notifier.get_idle_notification(timeout, &seat, &qh, rule.on_timeout.clone());
+    }
+    loop {
+        if let Err(e) = event_queue.blocking_dispatch(&mut app_data) {
+            eprintln!("{e}");
+            break;
+        };
+    }
 }
