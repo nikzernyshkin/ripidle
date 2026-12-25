@@ -41,7 +41,7 @@ pub struct Config {
     pub rule: Vec<Rule>,
 }
 
-#[derive(Debug, Deserialize)]
+#[derive(Debug, Deserialize, Clone)]
 pub struct General {
     pub before_sleep: Option<String>,
     pub after_sleep: Option<String>,

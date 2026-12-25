@@ -24,6 +24,7 @@ pub struct AppData {
 pub struct NotifiData {
     pub on_timeout: String,
     pub on_resume: Option<String>,
+    pub name: String,
 }
 
 impl Dispatch<wl_registry::WlRegistry, ()> for AppData {
@@ -91,15 +92,17 @@ impl Dispatch<ExtIdleNotificationV1, NotifiData> for AppData {
     ) {
         match event {
             Idled => {
+                println!("launch rule (on_timeout) {}", udata.name);
                 if let Err(e) = launch(udata.on_timeout.clone()) {
                     eprintln!("{e}");
                 }
             }
             Resumed => {
-                if let Some(cmd) = udata.on_resume.clone() {
-                    if let Err(e) = launch(cmd) {
-                        eprintln!("{e}")
-                    }
+                println!("launch rule (on_resumed) {}", udata.name);
+                if let Some(cmd) = udata.on_resume.clone()
+                    && let Err(e) = launch(cmd)
+                {
+                    eprintln!("{e}");
                 }
             }
             _ => (),

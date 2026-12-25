@@ -1,5 +1,6 @@
 mod commands;
 mod config;
+mod dbus;
 mod wayland;
 
 use crate::{
@@ -61,10 +62,19 @@ fn main() {
         &qh,
         (),
     );
+    std::thread::spawn(move || {
+        if let Err(e) = crate::dbus::watch_sleep(config.general.clone()) {
+            eprintln!("dbus error: {e}");
+        }
+    });
     for rule in &config.rule {
         let udata = NotifiData {
             on_timeout: rule.on_timeout.clone(),
             on_resume: rule.on_resume.clone(),
+            name: match rule.name.clone() {
+                Some(val) => val,
+                None => "[name is not set]".to_string(),
+            },
         };
         let timeout = match rule.timeout.saturating_mul(1000).try_into() {
             Ok(timeout) => timeout,
