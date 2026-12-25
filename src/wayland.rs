@@ -20,6 +20,12 @@ pub struct AppData {
     pub idle_notifier_version: Option<u32>,
 }
 
+#[derive(Clone)]
+pub struct NotifiData {
+    pub on_timeout: String,
+    pub on_resume: Option<String>,
+}
+
 impl Dispatch<wl_registry::WlRegistry, ()> for AppData {
     fn event(
         state: &mut Self,
@@ -74,22 +80,28 @@ impl Dispatch<ExtIdleNotifierV1, ()> for AppData {
     }
 }
 
-impl Dispatch<ExtIdleNotificationV1, String> for AppData {
+impl Dispatch<ExtIdleNotificationV1, NotifiData> for AppData {
     fn event(
         _state: &mut Self,
         _notification: &ExtIdleNotificationV1,
         event: ext_idle_notification_v1::Event,
-        udata: &String,
+        udata: &NotifiData,
         _: &Connection,
         _qh: &QueueHandle<AppData>,
     ) {
         match event {
             Idled => {
-                if let Err(e) = launch(udata.clone()) {
+                if let Err(e) = launch(udata.on_timeout.clone()) {
                     eprintln!("{e}");
                 }
             }
-            Resumed => (),
+            Resumed => {
+                if let Some(cmd) = udata.on_resume.clone() {
+                    if let Err(e) = launch(cmd) {
+                        eprintln!("{e}")
+                    }
+                }
+            }
             _ => (),
         }
     }

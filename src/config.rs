@@ -39,7 +39,6 @@ pub struct Config {
     pub general: General,
     #[serde(default)]
     pub rule: Vec<Rule>,
-    pub experimental: Option<Vec<Rule>>,
 }
 
 #[derive(Debug, Deserialize)]

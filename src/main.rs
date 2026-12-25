@@ -2,7 +2,10 @@ mod commands;
 mod config;
 mod wayland;
 
-use crate::{config::load, wayland::AppData};
+use crate::{
+    config::load,
+    wayland::{AppData, NotifiData},
+};
 use config::check;
 use wayland_client::{Connection, protocol::wl_seat};
 use wayland_protocols::ext::idle_notify::v1::client::ext_idle_notifier_v1::ExtIdleNotifierV1;
@@ -59,6 +62,10 @@ fn main() {
         (),
     );
     for rule in &config.rule {
+        let udata = NotifiData {
+            on_timeout: rule.on_timeout.clone(),
+            on_resume: rule.on_resume.clone(),
+        };
         let timeout = match rule.timeout.saturating_mul(1000).try_into() {
             Ok(timeout) => timeout,
             Err(e) => {
@@ -66,7 +73,7 @@ fn main() {
                 return;
             }
         };
-        idle_notifier.get_idle_notification(timeout, &seat, &qh, rule.on_timeout.clone());
+        idle_notifier.get_idle_notification(timeout, &seat, &qh, udata);
     }
     loop {
         if let Err(e) = event_queue.blocking_dispatch(&mut app_data) {

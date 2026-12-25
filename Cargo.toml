@@ -5,6 +5,7 @@ edition = "2024"
 
 [dependencies]
 serde = { version = "1.0.230", features = ["derive"] }
+shell-words = "1.1.1"
 toml = "1.2.3"
 wayland-client = "0.31.15"
 wayland-protocols = {version = "0.32.13", features = ["client", "staging"]}
