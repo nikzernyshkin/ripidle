@@ -3,11 +3,13 @@ mod config;
 mod dbus;
 mod wayland;
 
+use std::{io, path::PathBuf};
+
 use crate::{
-    config::{load, resolve},
+    config::load,
     wayland::{AppData, NotifiData},
 };
-use commands::parse_args;
+use commands::{parse_args, resolve};
 use config::check;
 use wayland_client::{Connection, protocol::wl_seat};
 use wayland_protocols::ext::idle_notify::v1::client::ext_idle_notifier_v1::ExtIdleNotifierV1;
@@ -24,8 +26,19 @@ fn main() {
         print!(include_str!("../doc/help.txt"));
         return;
     };
+    if args.version {
+        print!(include_str!("../doc/version.txt"));
+        return;
+    }
     let config_path_raw = match args.config {
-        Some(path) => resolve(&path.to_string_lossy()),
+        Some(path) => shellexpand::full(&path.to_string_lossy())
+            .map(|expanded| PathBuf::from(expanded.into_owned()))
+            .map_err(|e| {
+                io::Error::new(
+                    io::ErrorKind::NotFound,
+                    format!("e: {}: {}", e.var_name, e.cause),
+                )
+            }),
         None => check(),
     };
     let config_path = match config_path_raw {
@@ -85,8 +98,23 @@ fn main() {
     });
     for rule in &config.rule {
         let udata = NotifiData {
-            on_timeout: rule.on_timeout.clone(),
-            on_resume: rule.on_resume.clone(),
+            on_timeout: match resolve(&rule.on_timeout) {
+                Ok(value) => value,
+                Err(e) => {
+                    eprintln!("{e}");
+                    return;
+                }
+            },
+            on_resume: match rule.on_resume.as_deref() {
+                Some(value) => match resolve(value) {
+                    Ok(value) => Some(value),
+                    Err(e) => {
+                        eprintln!("{e}");
+                        return;
+                    }
+                },
+                None => None,
+            },
             name: match rule.name.clone() {
                 Some(val) => val,
                 None => "[name is not set]".to_string(),
@@ -102,7 +130,7 @@ fn main() {
         idle_notifier.get_idle_notification(timeout, &seat, &qh, udata);
     }
     loop {
-        if let Err(e) = event_queue.blocking_dispatch(&mut app_data) {
+        if let Err(e) = { event_queue.blocking_dispatch(&mut app_data) } {
             eprintln!("{e}");
             break;
         };

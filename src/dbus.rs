@@ -1,7 +1,7 @@
 use ordered_stream::OrderedStreamExt;
 use zbus::{Connection, Proxy, block_on};
 
-use crate::commands::launch;
+use crate::commands::{launch, resolve};
 use crate::config::General;
 
 pub fn watch_sleep(general: General) -> zbus::Result<()> {
@@ -16,6 +16,26 @@ pub fn watch_sleep(general: General) -> zbus::Result<()> {
         .await?;
 
         let mut stream = proxy.receive_signal("PrepareForSleep").await?;
+        let before_sleep = match general.before_sleep.as_deref() {
+            Some(value) => match resolve(value) {
+                Ok(value) => Some(value),
+                Err(e) => {
+                    eprintln!("{e}");
+                    None
+                }
+            },
+            None => None,
+        };
+        let after_sleep = match general.after_sleep.as_deref() {
+            Some(value) => match resolve(value) {
+                Ok(value) => Some(value),
+                Err(e) => {
+                    eprintln!("{e}");
+                    None
+                }
+            },
+            None => None,
+        };
         while let Some(msg) = stream.next().await {
             let sleeping: bool = msg.body().deserialize()?;
             if sleeping {
@@ -30,13 +50,13 @@ pub fn watch_sleep(general: General) -> zbus::Result<()> {
                         .iter()
                         .any(|(arg, _, _, _, _, _)| arg.contains("sleep"));
                 }
-                if let Some(cmd) = &general.before_sleep
+                if let Some(cmd) = &before_sleep
                     && !has_sleep_inhibitor
                     && let Err(e) = launch(cmd.clone())
                 {
                     eprintln!("{e}");
                 }
-            } else if let Some(cmd) = &general.after_sleep
+            } else if let Some(cmd) = &after_sleep
                 && let Err(e) = launch(cmd.clone())
             {
                 eprintln!("{e}");

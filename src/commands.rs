@@ -1,5 +1,5 @@
 use std::ffi::OsString;
-use std::io::{Error, ErrorKind};
+use std::io::{self, Error, ErrorKind};
 use std::process::{Child, Command};
 
 use lexopt::Arg::{Long, Short};
@@ -8,6 +8,7 @@ use lexopt::Parser;
 pub struct CliArgs {
     pub config: Option<OsString>,
     pub help: bool,
+    pub version: bool,
 }
 
 pub fn launch(cmd: String) -> Result<Child, Error> {
@@ -23,6 +24,7 @@ pub fn launch(cmd: String) -> Result<Child, Error> {
 pub fn parse_args() -> Result<CliArgs, lexopt::Error> {
     let mut config = None;
     let mut help = false;
+    let mut version = false;
     let mut parser = Parser::from_env();
     while let Some(arg) = parser.next()? {
         match arg {
@@ -30,8 +32,25 @@ pub fn parse_args() -> Result<CliArgs, lexopt::Error> {
                 help = true;
             }
             Short('c') | Long("config") => config = Some(parser.value()?),
+            Short('v') | Long("version") => {
+                version = true;
+            }
             _ => return Err(arg.unexpected()),
         }
     }
-    Ok(CliArgs { config, help })
+    Ok(CliArgs {
+        config,
+        help,
+        version,
+    })
+}
+
+pub fn resolve(custom: &str) -> io::Result<String> {
+    let expanded = shellexpand::full(&custom).map_err(|e| {
+        io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("e: {}: {}", e.var_name, e.cause),
+        )
+    })?;
+    Ok(expanded.into_owned())
 }
