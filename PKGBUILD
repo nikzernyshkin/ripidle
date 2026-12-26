@@ -1,6 +1,6 @@
 # Maintainer: Nik <n.zernyshkin@gmail.com>
 pkgname=ripidle
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
 pkgdesc="Idle and sleep lifecycle daemon for Wayland"
 arch=('x86_64')
