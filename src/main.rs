@@ -4,15 +4,31 @@ mod dbus;
 mod wayland;
 
 use crate::{
-    config::load,
+    config::{load, resolve},
     wayland::{AppData, NotifiData},
 };
+use commands::parse_args;
 use config::check;
 use wayland_client::{Connection, protocol::wl_seat};
 use wayland_protocols::ext::idle_notify::v1::client::ext_idle_notifier_v1::ExtIdleNotifierV1;
 
 fn main() {
-    let config_path = match check() {
+    let args = match parse_args() {
+        Ok(args) => args,
+        Err(e) => {
+            eprintln!("{e}");
+            return;
+        }
+    };
+    if args.help {
+        print!(include_str!("../doc/help.txt"));
+        return;
+    };
+    let config_path_raw = match args.config {
+        Some(path) => resolve(&path.to_string_lossy()),
+        None => check(),
+    };
+    let config_path = match config_path_raw {
         Ok(path) => path,
         Err(e) => {
             eprintln!("{e}");

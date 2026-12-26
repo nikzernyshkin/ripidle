@@ -34,6 +34,16 @@ pub fn check() -> io::Result<PathBuf> {
     Ok(config_file)
 }
 
+pub fn resolve(custom: &str) -> io::Result<PathBuf> {
+    let expanded = shellexpand::full(&custom).map_err(|e| {
+        io::Error::new(
+            io::ErrorKind::NotFound,
+            format!("e: {}: {}", e.var_name, e.cause),
+        )
+    })?;
+    Ok(PathBuf::from(expanded.into_owned()))
+}
+
 #[derive(Debug, Deserialize)]
 pub struct Config {
     pub general: General,

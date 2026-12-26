@@ -1,0 +1,15 @@
+ripidle 0.1.0
+Nik Zernyshkin <n.zernyshkin@gmail.com>
+
+ripidle is a Rust idle daemon for Wayland compositors supporting ext-idle-notifier-v1 and D-Bus sleep/wake hooks. Define timeout and resume rules in a TOML config and run commands automatically when the session goes idle or wakes up.
+
+Project home page: https://github.com/nikzernyshkin/ripidle
+
+USAGE:
+    ripidle [OPTIONS]
+
+OPTIONS:
+    -c, --config <PATH>         Custom configuration file (with $ and ~ support)
+    -h, --help                  Show help output
+
+DEFAULT CONFIG: ~/.config/ripidle/config.toml

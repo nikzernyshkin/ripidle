@@ -20,3 +20,5 @@ src/
 # Временные файлы ОС
 .DS_Store
 Thumbs.db
+
+*.tar.gz
