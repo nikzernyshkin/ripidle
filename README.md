@@ -12,8 +12,7 @@ Go to [releases](https://github.com/nikzernyshkin/ripidle/releases) and download
 
 ```bash
 git clone https://github.com/nikzernyshkin/ripidle.git && cd ripidle
-makepkg
-sudo pacman -U ripidle-0.1.0-1-x86_64.pkg.tar.zst
+makepkg -si
 ```
 
 ## Configuration
@@ -57,10 +56,13 @@ spawn-at-startup "ripidle"
 ## Roadmap
 
 - [x] Basic idle & sleep handling (`before_sleep` / `after_sleep`)
-- [ ] Add `--help` flag
-- [ ] Add flag to load a custom config (`--config`)
+- [x] Add `--help` flag
+- [x] Add flag to load a custom config (`--config`)
 - [ ] Add IPC system (`ripidle msg`)
 - [ ] Add built-in configuration TUI
+- [ ] Smart inhibitors
+- [ ] Gamepad Support
+- [ ] Fullscreen windows support
 
 ## License 
 
