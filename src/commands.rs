@@ -2,10 +2,11 @@ use std::ffi::OsString;
 use std::io::{self, Error, ErrorKind};
 use std::process::{Child, Command};
 
-use lexopt::Arg::{Long, Short};
+use lexopt::Arg::{Long, Short, Value};
 use lexopt::Parser;
 
 pub struct CliArgs {
+    pub message: Option<OsString>,
     pub config: Option<OsString>,
     pub help: bool,
     pub version: bool,
@@ -22,12 +23,28 @@ pub fn launch(cmd: String) -> Result<Child, Error> {
 }
 
 pub fn parse_args() -> Result<CliArgs, lexopt::Error> {
+    let mut message = None;
     let mut config = None;
     let mut help = false;
     let mut version = false;
     let mut parser = Parser::from_env();
     while let Some(arg) = parser.next()? {
         match arg {
+            //Value(msg) if msg == "msg" => message = Some(parser.value()?),
+            Value(msg) if msg == "msg" => {
+                let val = parser.value()?;
+                if val == "reload" {
+                    message = Some(val)
+                } else if val == "load" {
+                    let target = parser.value()?;
+                    let mut combined = OsString::from("load ");
+                    combined.push(target);
+                    message = Some(combined);
+                } else {
+                    eprint!("Unresolved reference");
+                    std::process::exit(1)
+                }
+            }
             Short('h') | Long("help") => {
                 help = true;
             }
@@ -39,6 +56,7 @@ pub fn parse_args() -> Result<CliArgs, lexopt::Error> {
         }
     }
     Ok(CliArgs {
+        message,
         config,
         help,
         version,

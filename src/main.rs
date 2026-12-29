@@ -1,20 +1,29 @@
 mod commands;
 mod config;
 mod dbus;
+mod runtime;
 mod wayland;
 
-use std::{io, path::PathBuf};
+use std::{
+    io::{self, Read, Write},
+    os::fd::AsFd,
+    path::{Path, PathBuf},
+    sync::mpsc,
+};
 
 use crate::{
     config::load,
+    runtime::{DaemonCommand, get_socket_path, spawn_listener_with_wake},
     wayland::{AppData, NotifiData},
 };
 use commands::{parse_args, resolve};
 use config::check;
+use rustix::event::{PollFd, PollFlags, poll};
 use wayland_client::{Connection, protocol::wl_seat};
 use wayland_protocols::ext::idle_notify::v1::client::ext_idle_notifier_v1::ExtIdleNotifierV1;
 
 fn main() {
+    let (tx, rx) = mpsc::channel();
     let args = match parse_args() {
         Ok(args) => args,
         Err(e) => {
@@ -22,14 +31,44 @@ fn main() {
             return;
         }
     };
+
+    if let Some(msg) = args.message {
+        if msg == "reload" {
+            if let Err(e) = runtime::runtime_reload() {
+                eprintln!("e: {e}");
+                return;
+            };
+            return;
+        } else if msg.to_string_lossy().starts_with("load") {
+            if let Err(e) =
+                runtime::runtime_load(match msg.to_string_lossy().strip_prefix("load ") {
+                    Some(cfg) => cfg.to_string(),
+                    None => {
+                        eprintln!("config error: command requires an argument");
+                        return;
+                    }
+                }
+                )
+            {
+                eprintln!("e: {e}");
+                return;
+            }; return;
+        } else {
+            eprintln!("unresolved reference");
+            return;
+        }
+    };
+
     if args.help {
         print!(include_str!("../doc/help.txt"));
         return;
     };
+
     if args.version {
         print!(include_str!("../doc/version.txt"));
         return;
     }
+
     let config_path_raw = match args.config {
         Some(path) => shellexpand::full(&path.to_string_lossy())
             .map(|expanded| PathBuf::from(expanded.into_owned()))
@@ -41,6 +80,7 @@ fn main() {
             }),
         None => check(),
     };
+
     let config_path = match config_path_raw {
         Ok(path) => path,
         Err(e) => {
@@ -48,27 +88,32 @@ fn main() {
             return;
         }
     };
-    let config = match load(&config_path) {
+
+    let mut config = match load(&config_path) {
         Ok(config) => config,
         Err(e) => {
             eprintln!("{e}");
             return;
         }
     };
+
     let conn = Connection::connect_to_env().expect("e: could not connect to wayland");
     let mut event_queue = conn.new_event_queue();
     let qh = event_queue.handle();
     let display = conn.display();
     let registry = display.get_registry(&qh, ());
+
     let mut app_data = AppData {
         seat_name: None,
         idle_notifier_name: None,
         seat_version: None,
         idle_notifier_version: None,
     };
+
     event_queue
         .roundtrip(&mut app_data)
         .expect("Ошибка синхронизации");
+
     let (seat_name, seat_version) = match (app_data.seat_name, app_data.seat_version) {
         (Some(name), Some(version)) => (name, version),
         _ => {
@@ -76,6 +121,7 @@ fn main() {
             return;
         }
     };
+
     let (idle_notifier_name, idle_notifier_version) =
         match (app_data.idle_notifier_name, app_data.idle_notifier_version) {
             (Some(name), Some(version)) => (name, version),
@@ -84,6 +130,7 @@ fn main() {
                 return;
             }
         };
+
     let seat = registry.bind::<wl_seat::WlSeat, (), AppData>(seat_name, seat_version, &qh, ());
     let idle_notifier = registry.bind::<ExtIdleNotifierV1, (), AppData>(
         idle_notifier_name,
@@ -91,48 +138,145 @@ fn main() {
         &qh,
         (),
     );
+
+    let general_cfg = config.general.clone();
     std::thread::spawn(move || {
-        if let Err(e) = crate::dbus::watch_sleep(config.general.clone()) {
+        if let Err(e) = crate::dbus::watch_sleep(general_cfg) {
             eprintln!("dbus error: {e}");
         }
     });
-    for rule in &config.rule {
-        let udata = NotifiData {
-            on_timeout: match resolve(&rule.on_timeout) {
-                Ok(value) => value,
-                Err(e) => {
-                    eprintln!("{e}");
-                    return;
-                }
-            },
-            on_resume: match rule.on_resume.as_deref() {
-                Some(value) => match resolve(value) {
-                    Ok(value) => Some(value),
+
+    let mut wake_rx = match spawn_listener_with_wake(get_socket_path(), tx) {
+        Ok(wake_rx) => wake_rx,
+        Err(e) => {
+            eprintln!("{e}");
+            return;
+        }
+    };
+
+    if let Err(e) = wake_rx.set_nonblocking(true) {
+        eprintln!("{e}");
+        return;
+    };
+
+    let mut notifications = Vec::new();
+
+    'reload: loop {
+        for rule in &config.rule {
+            let udata = NotifiData {
+                on_timeout: match resolve(&rule.on_timeout) {
+                    Ok(value) => value,
                     Err(e) => {
                         eprintln!("{e}");
                         return;
                     }
                 },
-                None => None,
-            },
-            name: match rule.name.clone() {
-                Some(val) => val,
-                None => "[name is not set]".to_string(),
-            },
-        };
-        let timeout = match rule.timeout.saturating_mul(1000).try_into() {
-            Ok(timeout) => timeout,
-            Err(e) => {
+                on_resume: match rule.on_resume.as_deref() {
+                    Some(value) => match resolve(value) {
+                        Ok(value) => Some(value),
+                        Err(e) => {
+                            eprintln!("{e}");
+                            return;
+                        }
+                    },
+                    None => None,
+                },
+                name: match rule.name.clone() {
+                    Some(val) => val,
+                    None => "[name is not set]".to_string(),
+                },
+            };
+
+            let timeout = match rule.timeout.saturating_mul(1000).try_into() {
+                Ok(timeout) => timeout,
+                Err(e) => {
+                    eprintln!("{e}");
+                    return;
+                }
+            };
+
+            notifications.push(idle_notifier.get_idle_notification(timeout, &seat, &qh, udata));
+        }
+
+        if let Err(e) = conn.flush() {
+            eprintln!("{e}");
+            return;
+        }
+
+        loop {
+            let mut buf = [0u8; 64];
+            match wake_rx.read(&mut buf) {
+                Ok(_) => {}
+                Err(e) if e.kind() == io::ErrorKind::WouldBlock => {}
+                Err(e) => eprintln!("{e}"),
+            };
+
+            while let Ok(cmd) = rx.try_recv() {
+                match cmd {
+                    DaemonCommand::Reload(mut stream) => match load(&config_path) {
+                        Ok(new_cfg) => {
+                            config = new_cfg;
+                            for notification in notifications.drain(..) {
+                                notification.destroy();
+                            }
+                            continue 'reload;
+                        }
+                        Err(e) => {
+                            let _ = writeln!(stream, "{e}");
+                        }
+                    },
+                    DaemonCommand::Load(new_path, mut stream) => {
+                        let path = match resolve(&new_path.to_string_lossy()) {
+                            Ok(cfg) => cfg,
+                            Err(e) => {
+                                let _ = writeln!(stream, "{e}");
+                                continue 'reload;
+                            }
+                        };
+                        match load(Path::new(&path)) {
+                            Ok(cfg) => {
+                                config = cfg;
+                                for notification in notifications.drain(..) {
+                                    notification.destroy();
+                                }
+                                continue 'reload;
+                            }
+                            Err(e) => {
+                                let _ = writeln!(stream, "{e}");
+                                continue 'reload;
+                            }
+                        }
+                    }
+                }
+            }
+
+            if let Some(guard) = event_queue.prepare_read() {
+                let conn_fd = conn.as_fd();
+                let wake_rx_fd = wake_rx.as_fd();
+                let mut fds = [
+                    PollFd::new(&conn_fd, PollFlags::IN),
+                    PollFd::new(&wake_rx_fd, PollFlags::IN),
+                ];
+
+                if let Err(e) = poll(&mut fds, None) {
+                    eprintln!("{e}");
+                    return;
+                }
+
+                if fds[0].revents().contains(PollFlags::IN) {
+                    if let Err(e) = guard.read() {
+                        eprintln!("{e}");
+                        return;
+                    }
+                } else {
+                    drop(guard);
+                }
+            }
+
+            if let Err(e) = event_queue.dispatch_pending(&mut app_data) {
                 eprintln!("{e}");
                 return;
             }
-        };
-        idle_notifier.get_idle_notification(timeout, &seat, &qh, udata);
-    }
-    loop {
-        if let Err(e) = { event_queue.blocking_dispatch(&mut app_data) } {
-            eprintln!("{e}");
-            break;
-        };
+        }
     }
 }

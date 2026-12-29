@@ -9,8 +9,12 @@ USAGE:
     ripidle [OPTIONS]
 
 OPTIONS:
-    -c, --config <PATH>         Custom configuration file (with $ and ~ support)
+    -c, --config <PATH>         Custom configuration file
     -h, --help                  Show help output
     -v, --version               Print ripidle's version
+
+ARGUMENTS:
+    msg reload                  Reload the current path (requires a running ripidle process)
+    msg load <PATH>             Switch config without stopping the current process
 
 DEFAULT CONFIG: ~/.config/ripidle/config.toml
