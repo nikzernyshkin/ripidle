@@ -6,7 +6,7 @@ mod wayland;
 
 use std::{
     io::{self, Read, Write},
-    os::fd::AsFd,
+    os::{fd::AsFd, unix::net::UnixStream},
     path::{Path, PathBuf},
     sync::mpsc,
 };
@@ -38,13 +38,11 @@ fn main() {
                 eprintln!("e: {e}");
                 return;
             };
-            return;
         } else if msg == "stop" {
             if let Err(e) = runtime::runtime_stop() {
                 eprintln!("e: {e}");
                 return;
             }
-            return;
         } else if msg.to_string_lossy().starts_with("load") {
             if let Err(e) =
                 runtime::runtime_load(match msg.to_string_lossy().strip_prefix("load ") {
@@ -58,11 +56,11 @@ fn main() {
                 eprintln!("e: {e}");
                 return;
             };
-            return;
         } else {
             eprintln!("unresolved reference");
             return;
         }
+        return;
     };
 
     if args.help {
@@ -73,6 +71,11 @@ fn main() {
     if args.version {
         print!(include_str!("../doc/version.txt"));
         return;
+    }
+
+    if UnixStream::connect(get_socket_path()).is_ok() {
+        eprintln!("e: process is now running");
+        std::process::exit(1);
     }
 
     let config_path_raw = match args.config {
