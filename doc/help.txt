@@ -7,6 +7,7 @@ Project home page: https://github.com/nikzernyshkin/ripidle
 
 USAGE:
     ripidle [OPTIONS]
+    ripidle msg <COMMAND>
 
 OPTIONS:
     -c, --config <PATH>         Custom configuration file
@@ -14,7 +15,7 @@ OPTIONS:
     -v, --version               Print ripidle's version
 
 ARGUMENTS:
-    msg reload                  Reload the current path (requires a running ripidle process)
+    msg reload                  Reload the current config (requires a running ripidle process)
     msg load <PATH>             Switch config without stopping the current process
 
 DEFAULT CONFIG: ~/.config/ripidle/config.toml

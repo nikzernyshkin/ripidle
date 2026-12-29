@@ -39,6 +39,12 @@ fn main() {
                 return;
             };
             return;
+        } else if msg == "stop" {
+            if let Err(e) = runtime::runtime_stop() {
+                eprintln!("e: {e}");
+                return;
+            }
+            return;
         } else if msg.to_string_lossy().starts_with("load") {
             if let Err(e) =
                 runtime::runtime_load(match msg.to_string_lossy().strip_prefix("load ") {
@@ -47,12 +53,12 @@ fn main() {
                         eprintln!("config error: command requires an argument");
                         return;
                     }
-                }
-                )
+                })
             {
                 eprintln!("e: {e}");
                 return;
-            }; return;
+            };
+            return;
         } else {
             eprintln!("unresolved reference");
             return;
@@ -246,6 +252,12 @@ fn main() {
                                 continue 'reload;
                             }
                         }
+                    }
+                    DaemonCommand::Stop() => {
+                        for notification in notifications.drain(..) {
+                            notification.destroy();
+                        }
+                        break 'reload;
                     }
                 }
             }

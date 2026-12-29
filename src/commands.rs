@@ -30,10 +30,9 @@ pub fn parse_args() -> Result<CliArgs, lexopt::Error> {
     let mut parser = Parser::from_env();
     while let Some(arg) = parser.next()? {
         match arg {
-            //Value(msg) if msg == "msg" => message = Some(parser.value()?),
             Value(msg) if msg == "msg" => {
                 let val = parser.value()?;
-                if val == "reload" {
+                if val == "reload" || val == "stop" {
                     message = Some(val)
                 } else if val == "load" {
                     let target = parser.value()?;
