@@ -53,17 +53,6 @@ spawn-at-startup "ripidle"
 * systemd loginctl
 * Rust (to compile from source)
 
-## Roadmap
-
-- [x] Basic idle & sleep handling (`before_sleep` / `after_sleep`)
-- [x] Add `--help` flag
-- [x] Add flag to load a custom config (`--config`)
-- [x] Add IPC system (`ripidle msg`)
-- [ ] Add built-in configuration TUI
-- [ ] Smart inhibitors
-- [ ] Gamepad Support
-- [ ] Fullscreen windows support
-
 ## License 
 
 MIT License
