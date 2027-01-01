@@ -14,4 +14,4 @@ toml = "1.2.3"
 uzers = "0.12.2"
 wayland-client = "0.31.15"
 wayland-protocols = {version = "0.32.13", features = ["client", "staging"]}
-zbus = "6.9.0"
+zbus = "6.12.0"
