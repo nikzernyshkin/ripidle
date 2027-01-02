@@ -4,7 +4,7 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-const DEFAULT_CONFIG: &str = include_str!("default_config.toml");
+const DEFAULT_CONFIG: &str = include_str!("../config.example.toml");
 
 pub fn check() -> io::Result<PathBuf> {
     let home = env::var("HOME")

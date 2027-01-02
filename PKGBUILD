@@ -19,5 +19,10 @@ build() {
 package() {
     install -Dm755 "$srcdir/target/release/ripidle" "$pkgdir/usr/bin/ripidle"
     install -Dm644 "completions/ripidle.bash" "$pkgdir/usr/share/bash-completion/completions/ripidle"
-    install -Dm644 "$srcdir/$pkgname-$pkgver/LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+    install -Dm644 "completions/_ripidle" "$pkgdir/usr/share/zsh/site-functions/_ripidle"
+    install -Dm644 "completions/ripidle.fish" "$pkgdir/usr/share/fish/vendor_completions.d/ripidle.fish"
+    install -Dm644 "doc/ripidle.1" "$pkgdir/usr/share/man/man1/ripidle.1"
+    install -Dm644 "config.example.toml" "$pkgdir/usr/share/doc/$pkgname/config.example.toml"
+    install -Dm644 "systemd/user/ripidle.service" "$pkgdir/usr/lib/systemd/user/ripidle.service"
+    install -Dm644 "LICENSE" "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
 }

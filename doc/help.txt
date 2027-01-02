@@ -18,5 +18,6 @@ ARGUMENTS:
     msg reload                  Reload the current config (requires a running ripidle process)
     msg load <PATH>             Switch config without stopping the current process
     msg stop                    Stop the current process
+    msg status                  Status of the current process
 
 DEFAULT CONFIG: ~/.config/ripidle/config.toml

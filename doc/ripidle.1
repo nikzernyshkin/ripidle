@@ -1,0 +1,68 @@
+.TH RIPIDLE 1 "January 2027" "ripidle 0.3.0" "User Commands"
+.SH NAME
+ripidle \- idle and sleep lifecycle daemon for Wayland
+.SH SYNOPSIS
+.B ripidle
+[\fIOPTIONS\fR] [\fICOMMAND\fR]
+.SH DESCRIPTION
+.B ripidle
+listens for user inactivity via Wayland \fBext-idle-notify-v1\fR and system sleep events via \fBsystemd-logind\fR D-Bus signals, executing configured shell commands on timeout, resume, and sleep transitions.
+.SH OPTIONS
+.TP
+.BR \-c ", " \-\-config " \fIPATH\fR"
+Use a custom TOML configuration file instead of the default path.
+.TP
+.BR \-h ", " \-\-help
+Display help information and exit.
+.TP
+.BR \-v ", " \-\-version
+Display version information and exit.
+.SH COMMANDS
+These commands communicate with a running \fBripidle\fR instance over its UNIX socket:
+.TP
+.B reload
+Reload the currently active configuration file.
+.TP
+.B load \fIPATH\fR
+Load and apply a new configuration file from \fIPATH\fR.
+.TP
+.B stop
+Gracefully terminate the running daemon.
+.SH CONFIGURATION
+By default, configuration is read from \fI~/.config/ripidle/config.toml\fR (created automatically on first launch if missing).
+.TP
+.B [general]
+.RS
+.IP \(bu 2
+\fBbefore_sleep\fR (string, optional): command executed before system suspend.
+.IP \(bu 2
+\fBafter_sleep\fR (string, optional): command executed after system resume.
+.IP \(bu 2
+\fBignore_dbus_inhibit\fR (bool, optional): ignore D-Bus sleep inhibitors.
+.RE
+.TP
+.B [[rule]]
+Can be specified multiple times:
+.RS
+.IP \(bu 2
+\fBname\fR (string, optional): rule identifier.
+.IP \(bu 2
+\fBtimeout\fR (integer, required): inactivity time in seconds.
+.IP \(bu 2
+\fBon_timeout\fR (string, required): command executed when idle timeout expires.
+.IP \(bu 2
+\fBon_resume\fR (string, optional): command executed when user activity resumes.
+.RE
+.SH FILES
+.TP
+.I /usr/share/doc/ripidle/config.example.toml
+Example configuration file with documented options.
+.TP
+.I ~/.config/ripidle/config.toml
+Default user configuration file.
+.TP
+.I /usr/lib/systemd/user/ripidle.service
+Systemd user service unit.
+.SH SEE ALSO
+.BR loginctl (1),
+.BR systemctl (1)

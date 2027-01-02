@@ -32,7 +32,7 @@ pub fn parse_args() -> Result<CliArgs, lexopt::Error> {
         match arg {
             Value(msg) if msg == "msg" => {
                 let val = parser.value()?;
-                if val == "reload" || val == "stop" {
+                if val == "reload" || val == "stop" || val == "status" {
                     message = Some(val)
                 } else if val == "load" {
                     let target = parser.value()?;

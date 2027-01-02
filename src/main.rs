@@ -12,15 +12,36 @@ use std::{
 };
 
 use crate::{
-    config::load,
+    commands::CliArgs,
+    config::{Config, load},
     runtime::{DaemonCommand, get_socket_path, spawn_listener_with_wake},
     wayland::{AppData, NotifiData},
 };
 use commands::{parse_args, resolve};
 use config::check;
-use rustix::event::{PollFd, PollFlags, poll};
+use rustix::{
+    event::{PollFd, PollFlags, poll},
+    path::Arg,
+};
 use wayland_client::{Connection, protocol::wl_seat};
 use wayland_protocols::ext::idle_notify::v1::client::ext_idle_notifier_v1::ExtIdleNotifierV1;
+
+fn get_config(args: &CliArgs) -> io::Result<(PathBuf, Config)> {
+    let config_path = match &args.config {
+        Some(path) => shellexpand::full(&path.to_string_lossy())
+            .map(|expanded| PathBuf::from(expanded.into_owned()))
+            .map_err(|e| {
+                io::Error::new(
+                    io::ErrorKind::NotFound,
+                    format!("e: {}: {}", e.var_name, e.cause),
+                )
+            })?,
+        None => check()?,
+    };
+
+    let config = load(&config_path).map_err(io::Error::other)?;
+    Ok((config_path, config))
+}
 
 fn main() {
     let (tx, rx) = mpsc::channel();
@@ -43,6 +64,17 @@ fn main() {
                 eprintln!("e: {e}");
                 return;
             }
+        } else if msg == "status" {
+            match runtime::runtime_status() {
+                Ok(value) => {
+                    println!("{value}");
+                    return;
+                }
+                Err(_) => {
+                    eprintln!("ripidle is not running");
+                    return;
+                }
+            };
         } else if msg.to_string_lossy().starts_with("load") {
             if let Err(e) =
                 runtime::runtime_load(match msg.to_string_lossy().strip_prefix("load ") {
@@ -78,34 +110,13 @@ fn main() {
         std::process::exit(1);
     }
 
-    let config_path_raw = match args.config {
-        Some(path) => shellexpand::full(&path.to_string_lossy())
-            .map(|expanded| PathBuf::from(expanded.into_owned()))
-            .map_err(|e| {
-                io::Error::new(
-                    io::ErrorKind::NotFound,
-                    format!("e: {}: {}", e.var_name, e.cause),
-                )
-            }),
-        _ => check(),
-    };
-
-    let config_path = match config_path_raw {
-        Ok(path) => path,
+    let (mut config_path, mut config) = match get_config(&args) {
+        Ok(res) => res,
         Err(e) => {
             eprintln!("{e}");
             return;
         }
     };
-
-    let mut config = match load(&config_path) {
-        Ok(config) => config,
-        Err(e) => {
-            eprintln!("{e}");
-            return;
-        }
-    };
-
     let conn = Connection::connect_to_env().expect("e: could not connect to wayland");
     let mut event_queue = conn.new_event_queue();
     let qh = event_queue.handle();
@@ -245,6 +256,7 @@ fn main() {
                         match load(Path::new(&path)) {
                             Ok(cfg) => {
                                 config = cfg;
+                                config_path = PathBuf::from(&path);
                                 for notification in notifications.drain(..) {
                                     notification.destroy();
                                 }
@@ -261,6 +273,14 @@ fn main() {
                             notification.destroy();
                         }
                         break 'reload;
+                    }
+                    DaemonCommand::Status(mut stream) => {
+                        let pid = std::process::id();
+                        let _ = writeln!(
+                            stream,
+                            "  Status: running\n  PID:    {pid}\n  Config: {}",
+                            config_path.display()
+                        );
                     }
                 }
             }

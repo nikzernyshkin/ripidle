@@ -1,0 +1,32 @@
+#compdef ripidle
+
+_ripidle() {
+    local -a commands
+    commands=(
+        'reload:Reload configuration file'
+        'stop:Stop running ripidle daemon'
+        'load:Load a specific configuration file'
+    )
+
+    _arguments -C \
+        '(-c --config)'{-c,--config}'[Specify configuration file]:config file:_files -g "*.toml"' \
+        '(-h --help)'{-h,--help}'[Print help information]' \
+        '(-v --version)'{-v,--version}'[Print version information]' \
+        '1:command:->cmd' \
+        '*::arg:->args'
+
+    case "$state" in
+        cmd)
+            _describe -t commands 'ripidle commands' commands
+            ;;
+        args)
+            case "$line[1]" in
+                load)
+                    _files -g '*.toml'
+                    ;;
+            esac
+            ;;
+    esac
+}
+
+_ripidle "$@"
