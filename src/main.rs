@@ -47,7 +47,7 @@ fn main() {
             if let Err(e) =
                 runtime::runtime_load(match msg.to_string_lossy().strip_prefix("load ") {
                     Some(cfg) => cfg.to_string(),
-                    None => {
+                    _ => {
                         eprintln!("config error: command requires an argument");
                         return;
                     }
@@ -87,7 +87,7 @@ fn main() {
                     format!("e: {}: {}", e.var_name, e.cause),
                 )
             }),
-        None => check(),
+        _ => check(),
     };
 
     let config_path = match config_path_raw {
@@ -273,7 +273,7 @@ fn main() {
                     PollFd::new(&wake_rx_fd, PollFlags::IN),
                 ];
 
-                if let Err(e) = poll(&mut fds, None) {
+                if let Err(e) = poll(&mut fds[..], None) {
                     eprintln!("{e}");
                     return;
                 }
